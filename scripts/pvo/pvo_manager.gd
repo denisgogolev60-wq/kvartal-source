@@ -16,8 +16,8 @@ var intercepted := 0
 var passed := 0
 var decoys := 0
 var diverted := 0
+var missed := 0
 var last_zone := ""
-var clock := 0.0
 var impact_watch := 0.0
 var parts: Array = []
 var shots: Array = []
@@ -25,7 +25,6 @@ var building_before: Dictionary = {}
 var buildings_changed: Dictionary = {}
 var building_count_available := true
 var rng := RandomNumberGenerator.new()
-var next_unit := 0
 
 func attach(game: Node) -> void:
 	main = game
@@ -121,13 +120,14 @@ func start_raid() -> void:
 	diverted = 0
 	last_zone = ""
 	markers.clear()
-	clock = 0.0
-	next_unit = 0
+	missed = 0
 	expanded = false
 	selected = -1
 	armed = -1
 	for unit in units:
 		unit.ammo = Rules.CATALOG[unit.kind].charge
+		# Разброс, чтобы установки не стреляли хором.
+		unit.cooldown = rng.randf_range(0.0, 1.0)
 	building_before.clear()
 	buildings_changed.clear()
 	building_count_available = G.city.umap == null
@@ -196,32 +196,39 @@ func tick(dt: float) -> void:
 			has_results = true
 			panel.refresh()
 		return
-	if units.is_empty():
+	for unit in units:
+		_try_fire(unit, dt)
+
+func _try_fire(unit: Dictionary, dt: float) -> void:
+	unit.cooldown = maxf(0.0, unit.get("cooldown", 0.0) - dt)
+	if unit.cooldown > 0.0 or unit.ammo <= 0:
 		return
-	clock += dt
-	if clock < Rules.ATTEMPT_INTERVAL:
-		return
-	clock = 0.0
-	# Deliberately arcade: a shared defense turn, fixed chance and charge budget.
-	# Marker rings are visual selection indicators, not operational coverage.
-	var target: Node3D = null
+	var best: Node3D = null
+	var best_chance := 0.0
+	var best_distance := INF
 	for w in main.weapons:
-		if is_instance_valid(w) and w.state not in ["wait", "prep", "launch", "dead"] and not w.has_meta("pvo_pending"):
-			target = w
-			break
-	if target == null:
-		return
-	for j in units.size():
-		var i := (next_unit + j) % units.size()
-		var unit: Dictionary = units[i]
-		if unit.ammo <= 0:
+		if not is_instance_valid(w) or w.state in ["wait", "prep", "launch", "dead"]:
 			continue
-		unit.ammo -= 1
-		next_unit = (i + 1) % units.size()
-		target.set_meta("pvo_pending", true)
-		_spawn_shot(unit, target, rng.randf() < Rules.HIT_CHANCE)
-		panel.refresh()
-		break
+		if int(w.get_meta("pvo_pending", 0)) >= Rules.MAX_SHOTS_PER_TARGET:
+			continue
+		var distance: float = unit.at.distance_to(w.global_position)
+		var value: float = Rules.chance(unit.kind, _class_of(w), distance, G.night > 0.5)
+		if value > 0.0 and distance < best_distance:
+			best = w
+			best_chance = value
+			best_distance = distance
+	if best == null:
+		return
+	unit.ammo -= 1
+	unit.cooldown = Rules.CATALOG[unit.kind].reload
+	best.set_meta("pvo_pending", int(best.get_meta("pvo_pending", 0)) + 1)
+	_spawn_shot(unit, best, rng.randf() < best_chance)
+	panel.refresh()
+
+func _class_of(w: Node3D) -> int:
+	var k = w.get("k")
+	var d = w.get("d")
+	return Rules.target_class(k if k is String else "fly", str(d.get("from", "")) if d is Dictionary else "")
 
 func _spawn_shot(unit: Dictionary, target: Node3D, success: bool) -> void:
 	var mesh := MeshInstance3D.new()
@@ -243,7 +250,7 @@ func _spawn_shot(unit: Dictionary, target: Node3D, success: bool) -> void:
 	main.add_child(mesh)
 	var p: Vector3 = unit.at + Vector3.UP * 2.0
 	mesh.global_position = p
-	shots.append({"mesh":mesh, "from":p, "target":weakref(target), "elapsed":0.0, "style":Rules.CATALOG[unit.kind].style, "success":success, "trail":0.0})
+	shots.append({"mesh":mesh, "from":p, "target":weakref(target), "elapsed":0.0, "duration":clampf(p.distance_to(target.global_position) / Rules.CATALOG[unit.kind].speed, 0.15, 12.0), "style":Rules.CATALOG[unit.kind].style, "success":success, "trail":0.0})
 
 func _update_shots(dt: float) -> void:
 	for s in shots.duplicate():
@@ -254,7 +261,7 @@ func _update_shots(dt: float) -> void:
 			shots.erase(s)
 			continue
 		s.elapsed += dt
-		var t := clampf(s.elapsed / 0.65, 0.0, 1.0)
+		var t := clampf(s.elapsed / s.duration, 0.0, 1.0)
 		var pos: Vector3 = s.from.lerp(target.global_position, t)
 		pos.y += sin(t * PI) * 6.0
 		s.mesh.global_position = pos
@@ -265,11 +272,15 @@ func _update_shots(dt: float) -> void:
 			s.trail = 0.0
 			_smoke(pos)
 		if t >= 1.0:
-			target.remove_meta("pvo_pending")
+			target.set_meta("pvo_pending", maxi(0, int(target.get_meta("pvo_pending", 0)) - 1))
 			s.mesh.queue_free()
 			shots.erase(s)
 			if s.success:
 				_intercept(target, s.style == "jam")
+			else:
+				missed += 1
+				last_zone = "Промах"
+				panel.refresh()
 
 func _intercept(w: Node3D, jam: bool) -> void:
 	var at: Vector3 = w.global_position

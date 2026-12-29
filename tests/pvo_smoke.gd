@@ -79,7 +79,8 @@ func run() -> void:
 	game.add_child(target)
 	target.position = Vector3(0, 4, 0)
 	game.weapons.append(target)
-	pvo.tick(Rules.ATTEMPT_INTERVAL + 0.1)
+	pvo.units[0].cooldown = 0.0
+	pvo.tick(0.1)
 	check(pvo.units[0].ammo == Rules.CATALOG[1].charge - 1 and pvo.shots.size() == 1, "automatic shot consumes a charge")
 	pvo.shots[0].success = true
 	pvo.tick(0.7)
@@ -88,6 +89,9 @@ func run() -> void:
 		await physics_frame
 		pvo.tick(0.016)
 	check(not pvo.markers.is_empty(), "debris lands and marker recorded")
+	check(Rules.chance(0, 0, 600.0, false) == 0.0, "no shot out of range")
+	check(Rules.chance(0, 2, 100.0, false) == 0.0, "guns ignore ballistic")
+	check(Rules.chance(0, 0, 400.0, true) < Rules.chance(0, 0, 400.0, false), "night penalty")
 	pvo.start_raid()
 	var decoy := TestTarget.new()
 	decoy.game = game

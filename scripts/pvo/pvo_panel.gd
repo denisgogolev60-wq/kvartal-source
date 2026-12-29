@@ -74,10 +74,12 @@ func _draw_map() -> void:
 	for i in manager.units.size():
 		var u: Dictionary = manager.units[i]
 		var pos: Vector2 = G.cam.unproject_position(u.at)
-		var radius: float = Rules.CATALOG[u.kind].ring
+		# Кольцо показывает настоящую дальность в масштабе карты.
+		var edge: Vector2 = G.cam.unproject_position(u.at + Vector3(Rules.CATALOG[u.kind].range, 0, 0))
+		var radius: float = maxf(14.0, pos.distance_to(edge))
 		if i == manager.selected or manager.expanded:
 			draw_circle(pos, radius, Color(0.12, 0.85, 0.72, 0.10))
-			draw_arc(pos, radius, 0, TAU, 48, Color(TEAL, 0.7), 2.0, true)
+			draw_arc(pos, radius, 0, TAU, 96, Color(TEAL, 0.7), 2.0, true)
 			var ray := Vector2.from_angle(u.angle - PI / 2.0) * radius
 			draw_line(pos, pos + ray, TEAL, 2.0, true)
 		draw_circle(pos, 11, Color(0.02, 0.12, 0.15, 0.96))
@@ -113,7 +115,7 @@ func _draw_map() -> void:
 				count += 1
 		_box(r, Color(0.11, 0.23, 0.25) if manager.armed == i else Color(0.10, 0.14, 0.17), TEAL if manager.armed == i else Color(0.20, 0.28, 0.30))
 		_text(r.position + Vector2(9, 19), item.name, 16)
-		_text(r.position + Vector2(9, 37), "Заряды: %d  ·  Установлено: %d" % [item.charge, count], 13, Color(0.64, 0.78, 0.79))
+		_text(r.position + Vector2(9, 37), "%d м  ·  заряды %d  ·  стоит %d" % [int(item.range), item.charge, count], 13, Color(0.64, 0.78, 0.79))
 		card_rects.append({"rect":r, "kind":i})
 	var y: float = panel_rect.end.y - 54
 	var bw := (w - 22.0) / 2.0
@@ -131,7 +133,7 @@ func _draw_status() -> void:
 	if not manager.active and not manager.has_results:
 		return
 	var right: float = size.x - G.ui.safe.z
-	var r := Rect2(right - 295, G.ui.safe.y + 120, 295, 204)
+	var r := Rect2(right - 295, G.ui.safe.y + 120, 295, 228)
 	_box(r, BACK, Color(0.24, 0.42, 0.43))
 	_text(r.position + Vector2(12, 25), "Итоги налёта" if manager.has_results else "ПВО · защита", 19, TEAL)
 	var remaining := 0
@@ -142,6 +144,7 @@ func _draw_status() -> void:
 		"Ложные: %d   Отведено РЭБ: %d" % [manager.decoys, manager.diverted],
 		"Поражено домов: %s" % (str(manager.buildings_changed.size()) if manager.building_count_available else "нет ID"),
 		"Отмечено падений: %d" % manager.markers.size(),
+		"Промахов: %d" % manager.missed,
 		"Заряды ПВО: %d" % remaining,
 		"Последнее: " + (manager.last_zone if manager.last_zone != "" else "—")
 	]
