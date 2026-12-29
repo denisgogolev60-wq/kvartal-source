@@ -2,6 +2,9 @@ extends Node
 const Rules = preload("res://scripts/pvo/pvo_rules.gd")
 const Part = preload("res://scripts/pvo/pvo_debris.gd")
 const PvoPanel = preload("res://scripts/pvo/pvo_panel.gd")
+const PvoFx = preload("res://scripts/pvo/pvo_fx.gd")
+# Доля сбитых целей, чья боевая часть взрывается при падении.
+const WRECK_BLAST_CHANCE := 0.35
 const SAVE_PATH := "user://pvo_plans.json"
 var main: Node
 var panel: Control
@@ -21,6 +24,9 @@ var last_zone := ""
 var impact_watch := 0.0
 var parts: Array = []
 var shots: Array = []
+var wrecks: Array = []
+var watch_index := -1
+var fx: Node3D
 var building_before: Dictionary = {}
 var buildings_changed: Dictionary = {}
 var building_count_available := true
@@ -30,6 +36,8 @@ func attach(game: Node) -> void:
 	main = game
 	rng.randomize()
 	load_layout()
+	fx = PvoFx.new()
+	add_child(fx)
 	var layer := CanvasLayer.new()
 	layer.layer = 3
 	add_child(layer)
@@ -146,6 +154,9 @@ func stop_raid(keep_result: bool = true) -> void:
 		if is_instance_valid(s.mesh):
 			s.mesh.queue_free()
 	shots.clear()
+	wrecks.clear()
+	if fx:
+		fx.clear()
 	if panel:
 		panel.refresh()
 
@@ -181,16 +192,19 @@ func _track_buildings(baseline: bool = false) -> void:
 			buildings_changed[b.id] = true
 
 func tick(dt: float) -> void:
+	if fx:
+		fx.step(dt)
 	if not active:
 		return
 	_update_shots(dt)
+	_update_wrecks(dt)
 	if impact_watch > 0.0:
 		impact_watch -= dt
 		if impact_watch <= 0.0:
 			_track_buildings()
 			panel.refresh()
 	if main.weapons.is_empty():
-		if shots.is_empty() and parts.all(func(p): return not is_instance_valid(p)) and impact_watch <= 0.0:
+		if shots.is_empty() and fx.rounds.is_empty() and parts.all(func(p): return not is_instance_valid(p)) and impact_watch <= 0.0:
 			_track_buildings()
 			active = false
 			has_results = true
@@ -207,7 +221,7 @@ func _try_fire(unit: Dictionary, dt: float) -> void:
 	var best_chance := 0.0
 	var best_distance := INF
 	for w in main.weapons:
-		if not is_instance_valid(w) or w.state in ["wait", "prep", "launch", "dead"]:
+		if not is_instance_valid(w) or w.state in ["wait", "prep", "launch", "dead"] or w.has_meta("pvo_intercepted"):
 			continue
 		if int(w.get_meta("pvo_pending", 0)) >= Rules.MAX_SHOTS_PER_TARGET:
 			continue
@@ -231,46 +245,45 @@ func _class_of(w: Node3D) -> int:
 	return Rules.target_class(k if k is String else "fly", str(d.get("from", "")) if d is Dictionary else "")
 
 func _spawn_shot(unit: Dictionary, target: Node3D, success: bool) -> void:
-	var mesh := MeshInstance3D.new()
-	var style: String = Rules.CATALOG[unit.kind].style
-	if style == "tracer":
-		var tracer := BoxMesh.new()
-		tracer.size = Vector3(0.18, 0.18, 3.0)
-		mesh.mesh = tracer
-	else:
-		var orb := SphereMesh.new()
-		orb.radius = 0.45
-		orb.height = 0.9
-		mesh.mesh = orb
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.76, 0.3) if style == "tracer" else Color(0.3, 0.9, 1.0)
-	mesh.material_override = mat
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	main.add_child(mesh)
+	var item: Dictionary = Rules.CATALOG[unit.kind]
+	var style: String = item.style
 	var p: Vector3 = unit.at + Vector3.UP * 2.0
+	var distance := p.distance_to(target.global_position)
+	var duration := clampf(distance / item.speed, 0.15, 12.0)
+	var mesh: Node3D
+	if style == "pulse":
+		mesh = fx.missile()
+	else:
+		mesh = Node3D.new()
+	main.add_child(mesh)
 	mesh.global_position = p
-	shots.append({"mesh":mesh, "from":p, "target":weakref(target), "elapsed":0.0, "duration":clampf(p.distance_to(target.global_position) / Rules.CATALOG[unit.kind].speed, 0.15, 12.0), "style":Rules.CATALOG[unit.kind].style, "success":success, "trail":0.0})
+	if style == "tracer":
+		# Упреждение: стреляем туда, где цель будет к прилёту очереди.
+		var speed_t = target.get("speed")
+		var lead: Vector3 = target.dir.normalized() * float(speed_t) * duration if speed_t is float else Vector3.ZERO
+		fx.burst(p, target.global_position + lead, item.speed)
+	if style != "jam":
+		fx.launch_flash(p, style == "pulse")
+	shots.append({"mesh":mesh, "from":p, "target":weakref(target), "elapsed":0.0, "duration":duration, "style":style, "success":success, "stk":{}, "unit":unit.at})
 
 func _update_shots(dt: float) -> void:
 	for s in shots.duplicate():
 		var target = s.target.get_ref()
-		if not is_instance_valid(target) or target.state == "dead":
-			if is_instance_valid(s.mesh):
-				s.mesh.queue_free()
+		if not is_instance_valid(target) or target.state == "dead" or target.has_meta("pvo_intercepted"):
+			s.mesh.queue_free()
 			shots.erase(s)
 			continue
 		s.elapsed += dt
 		var t := clampf(s.elapsed / s.duration, 0.0, 1.0)
 		var pos: Vector3 = s.from.lerp(target.global_position, t)
-		pos.y += sin(t * PI) * 6.0
+		if s.style == "pulse":
+			# Ракета набирает высоту дугой и заходит на цель.
+			pos.y += sin(t * PI) * minf(s.from.distance_to(target.global_position) * 0.12, 120.0)
+			var move: Vector3 = pos - s.mesh.global_position
+			if move.length() > 0.05 and absf(move.normalized().y) < 0.999:
+				s.mesh.look_at(pos + move)
+			fx.trail(s.stk, pos)
 		s.mesh.global_position = pos
-		if s.style == "tracer" and pos.distance_to(target.global_position) > 0.1:
-			s.mesh.look_at(target.global_position)
-		s.trail += dt
-		if s.trail > 0.12 and s.style == "pulse":
-			s.trail = 0.0
-			_smoke(pos)
 		if t >= 1.0:
 			target.set_meta("pvo_pending", maxi(0, int(target.get_meta("pvo_pending", 0)) - 1))
 			s.mesh.queue_free()
@@ -280,6 +293,8 @@ func _update_shots(dt: float) -> void:
 			else:
 				missed += 1
 				last_zone = "Промах"
+				if s.style == "pulse":
+					fx.air_burst(target.global_position + Vector3(randf_range(-14, 14), randf_range(5, 16), randf_range(-14, 14)))
 				panel.refresh()
 
 func _intercept(w: Node3D, jam: bool) -> void:
@@ -297,9 +312,69 @@ func _intercept(w: Node3D, jam: bool) -> void:
 		_flash(at)
 		_spawn_fragments(w)
 	w.set_meta("pvo_intercepted", true)
-	# Reuse the existing cleanup and hit signal; Main separates defense from ground hits.
-	w._end(at)
+	if w is Weapon:
+		_start_fall(w, jam)
+	else:
+		w._end(at)
 	panel.refresh()
+
+## Сбитая цель не исчезает: дальше её ведёт штатная физика падения и столкновений.
+func _start_fall(w: Weapon, jam: bool) -> void:
+	var forward: Vector3 = w.dir.normalized()
+	var push := Vector3(rng.randf_range(-12, 12), rng.randf_range(-4, 8), rng.randf_range(-12, 12))
+	w.vel = forward * clampf(w.speed, 10.0, 90.0) + push * (2.0 if jam else 1.0)
+	# Копия параметров: общий каталог оружия менять нельзя.
+	w.d = w.d.duplicate()
+	w.d.erase("cluster")
+	var blast := rng.randf() < WRECK_BLAST_CHANCE
+	if not blast:
+		w.d["r0"] = maxf(0.6, w.d.r0 * 0.25)
+		w.d.erase("thermo")
+	w.k = "fall"
+	w.state = "term"
+	w.manual = false
+	if w.eng:
+		w.eng.queue_free()
+		w.eng = null
+	w._flame(0, 0)
+	wrecks.append({"ref":weakref(w), "stk":{}, "t":0.0, "spin":rng.randf_range(-5.0, 5.0), "burn":not jam})
+
+func _update_wrecks(dt: float) -> void:
+	for data in wrecks.duplicate():
+		var w = data.ref.get_ref()
+		if not is_instance_valid(w) or w.state == "dead":
+			wrecks.erase(data)
+			continue
+		w.vel *= 1.0 - dt * 0.1
+		w.roll += data.spin * dt
+		if data.burn:
+			fx.burning(data, w.global_position, w.vel, dt)
+
+func note_wreck_end(point: Vector3) -> void:
+	_landed(point)
+	impact_watch = 2.0
+
+## Камера на следующую падающую цель.
+func watch_wreck() -> void:
+	var alive: Array = wrecks.filter(func(data): return is_instance_valid(data.ref.get_ref()))
+	if alive.is_empty():
+		G.ui.say("Сейчас никто не падает")
+		return
+	watch_index = (watch_index + 1) % alive.size()
+	G.cam.w = alive[watch_index].ref.get_ref()
+	G.cam.set_mode("chase")
+
+## Камера на следующую установку, которая сейчас стреляет.
+func watch_defense() -> void:
+	if units.is_empty():
+		G.ui.say("ПВО не расставлена")
+		return
+	var at: Vector3 = shots[-1].unit if not shots.is_empty() else units[maxi(selected, 0) % units.size()].at
+	G.cam.w = null
+	G.cam.foc = at + Vector3.UP * 4.0
+	G.cam.dist = 40.0
+	G.cam.el = 0.12
+	G.cam.set_mode("orbit")
 
 func _spawn_fragments(w: Node3D) -> void:
 	parts = parts.filter(func(p): return is_instance_valid(p) and not p.is_queued_for_deletion())

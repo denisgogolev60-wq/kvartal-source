@@ -150,6 +150,9 @@ func _draw_status() -> void:
 	]
 	for i in values.size():
 		_text(r.position + Vector2(12, 53 + i * 24), values[i], 15)
+	var bw := (r.size.x - 6.0) / 2.0
+	_button(Rect2(r.position.x, r.end.y + 6, bw, 48), "К сбитой", "wreck")
+	_button(Rect2(r.position.x + bw + 6, r.end.y + 6, bw, 48), "К ПВО", "watch")
 
 func _press(p: Vector2, index: int) -> void:
 	for c in card_rects:
@@ -203,13 +206,15 @@ func _release(p: Vector2, index: int) -> void:
 			"remove": manager.remove_selected()
 			"clear": manager.clear_layout()
 			"cancel": manager.cancel_placement()
+			"wreck": manager.watch_wreck()
+			"watch": manager.watch_defense()
 	drag_id = -2
 	drag_kind = -1
 	press_action = ""
 	refresh()
 
 func _input(event: InputEvent) -> void:
-	if not visible or not manager or not G.ui or G.ui.page != "map":
+	if not visible or not manager or not G.ui or G.ui.page not in ["map", "fly"]:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:

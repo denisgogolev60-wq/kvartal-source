@@ -183,19 +183,26 @@ func _on_hit(w: Weapon, p: Vector3) -> void :
 	sync_ui()
 func _pvo_end(w: Weapon, point: Vector3) -> void:
 	weapons.erase(w)
+	if pvo: pvo.note_wreck_end(point)
+	var followed: bool = G.cam.w == w
 	if cur == w:
 		cur = null
 		for q in weapons:
 			if q.state != "wait" and q.state != "dead":
 				cur = q
 				break
-		G.cam.w = cur
-		if cur == null:
-			G.cam.foc = point
+	# Камера остаётся на месте падения, чтобы было видно удар.
+	if followed:
+		G.cam.w = null
+		if G.cam.mode in ["nose", "chase"]:
+			var away: Vector3 = w.dir
+			away.y = 0
+			away = away.normalized() if away.length() > 0.1 else Vector3.FORWARD
+			G.cam.foc = point + Vector3(0, 3, 0)
+			G.cam.az = atan2(-away.x, -away.z) + 0.55
+			G.cam.el = 0.3
 			G.cam.dist = 55.0
-			G.cam.set_mode("orbit")
-		elif G.cam.mode in ["nose", "chase"]:
-			G.cam.cut_to()
+			G.cam.set_mode("impact")
 	w.queue_free()
 	if weapons.is_empty():
 		G.snd.siren(false)

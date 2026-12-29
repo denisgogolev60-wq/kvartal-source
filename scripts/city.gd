@@ -13,7 +13,7 @@ const TOD: = [
 	{"n": "Пасмурно", "sky": "overcast", "dir": Vector3(0.18, 0.8, 0.57), "sun": Color(0.92, 0.95, 1), "se": 0.42, "amb": 1.15, "sky_e": 0.75, "fog": Color(0.575, 0.575, 0.57), "fd": 0.0011, "gs": Vector3(0.34, 0.35, 0.36), "ga": Vector3(0.62, 0.63, 0.64), "night": 0.0}, 
 	{"n": "Закат", "sky": "sunset", "dir": Vector3( - 0.6, 0.17, 0.78), "sun": Color(1, 0.62, 0.34), "se": 1.35, "amb": 0.72, "sky_e": 0.8, "fog": Color(0.6, 0.5, 0.5), "fd": 0.00085, "gs": Vector3(1.05, 0.6, 0.34), "ga": Vector3(0.36, 0.34, 0.42), "night": 0.25}, 
 	{"n": "Утро", "sky": "dawn", "dir": Vector3( - 0.56, 0.42, 0.72), "sun": Color(1, 0.9, 0.78), "se": 0.85, "amb": 1, "sky_e": 0.8, "fog": Color(0.66, 0.675, 0.7), "fd": 0.0021, "gs": Vector3(0.62, 0.56, 0.48), "ga": Vector3(0.52, 0.55, 0.6), "night": 0.0}, 
-	{"n": "Ночь", "sky": "overcast", "dir": Vector3(0.3, 0.6, -0.5), "sun": Color(0.55, 0.65, 0.95), "se": 0.12, "amb": 0.22, "sky_e": 0.04, "fog": Color(0.03, 0.04, 0.07), "fd": 0.0008, "gs": Vector3(0.07, 0.09, 0.15), "ga": Vector3(0.07, 0.08, 0.12), "night": 1.0}]
+	{"n": "Ночь", "sky": "overcast", "dir": Vector3(0.3, 0.6, -0.5), "sun": Color(0.55, 0.65, 0.95), "se": 0.3, "amb": 0.6, "sky_e": 0.14, "fog": Color(0.05, 0.065, 0.11), "fd": 0.0007, "gs": Vector3(0.14, 0.18, 0.28), "ga": Vector3(0.16, 0.19, 0.27), "night": 1.0}]
 func _sm(p: String) -> ShaderMaterial: var m: = ShaderMaterial.new();m.shader = load("res://shaders/%s.gdshader" % p);return m
 func build(progress: Callable) -> void :
 	Mesher.init_cache()
