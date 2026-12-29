@@ -1,6 +1,8 @@
 extends Node3D
 var cfg: = {"ver": "", "q": 1, "sens": 1.0, "vol": 0.9, "btn": 1.0, "invert": false, "fx": 1.0, "fps": false, "bad": {}, "good": {}, "fails": 0, "map": BIG}
 var plan: = []; var sel: = "geran2"; var target = null; var way: = []; var num: = 1; var dly: = 1.0; var dir: = 0; var tool: = "t"; var weapons: = []; var cur: Weapon; var speed_i: = 0; var slow: = 0.0; var set_from: = "menu"; var touches: = {}; var tapt: = {}; var last_tap: = -1.0; var ready_: = false; var ulog: = false; var test: Node; var last_imp: = Vector3.ZERO; var auto_cam: = true; var idle: = 0.0
+const PVO_PATH = "res://scripts/pvo/pvo_manager.gd"
+var pvo: Node
 const BIG: = "@city"
 const DN: = ["Ю", "В", "С", "З"]
 func _ready() -> void :
@@ -53,6 +55,7 @@ func _process(dt: float) -> void :
 			if w == cur and w.k in ["fpv", "drop"]: w.stick = G.ui.st2.v;w.stick2 = G.ui.st1.v
 			elif w == cur and w.manual: w.stick = G.ui.st2.v
 			for i in n: w.step(dt / n)
+	if pvo: pvo.tick(dt)
 	Weapon.step_all(dt)
 	_adapt(rdt)
 	G.city.step(dt);G.rubble.step(dt);G.debris.step(dt);G.fx.step(dt)
@@ -77,8 +80,16 @@ func goto(p: String) -> void : G.ui.show_page(p)
 func go_map() -> void :
 	_abort();plan.clear();target = null;way.clear();num = 1;tool = "t";G.cam.w = null;G.cam.set_mode("map");G.cam.mapz = 420 if G.city.big == null else 800; if G.city.big: G.cam.mapc = Vector2(G.cam.foc.x, G.cam.foc.z)
 	goto("map")
+	if pvo == null:
+		var defense_script = load(PVO_PATH)
+		if defense_script != null and defense_script.can_instantiate():
+			pvo = defense_script.new();add_child(pvo);pvo.attach(self)
+		else:
+			push_error("Kvartal: optional defense panel could not load")
+			G.ui.say("Панель ПВО недоступна")
 	if G.city.stat_hits == 0: G.ui.say("Коснитесь карты, чтобы поставить цель", 3.5)
 func _abort() -> void :
+	if pvo: pvo.stop_raid()
 	for w in weapons: if is_instance_valid(w): w.queue_free()
 	weapons.clear();cur = null;speed_i = 0;slow = 0;_speed()
 func pick(k: String) -> void :
@@ -125,6 +136,7 @@ func launch() -> void :
 			if sal == 1: t0 += maxf(e.dly, 0.12)
 			else: t0 += 1.0
 	target = null;way.clear();plan.clear();cur = weapons[0];G.cam.w = cur;G.cam.pick_spots(cur.target);last_imp = cur.target;seq = 0
+	if pvo: pvo.start_raid()
 	G.cam.set_mode("nose" if cur.k in ["fpv", "drop"] else "chase");goto("fly");G.snd.siren(true);cur.go();cur.delay = 0
 	if cur.k == "fpv": G.ui.say("Левый стик — высота и поворот, правый — наклон. Без касаний дрон летит к цели сам", 5)
 	elif cur.k == "drop": G.ui.say("Стики двигают дрон, кнопка «Сброс» отпускает мину. Без касаний он всё сделает сам", 5)
@@ -133,6 +145,10 @@ var seq: = 0
 func drop_bomb(o: Weapon) -> void :
 	var w: = Weapon.new();add_child(w);w.init_("bomblet", o.global_position, [], 0, Vector3.ZERO, false);w.go();w.global_position = o.global_position - Vector3(0, 0.5, 0);w.vel = o.vel;w.hit.connect(_on_hit);weapons.append(w)
 func _on_hit(w: Weapon, p: Vector3) -> void :
+	if w.has_meta("pvo_intercepted"):
+		_pvo_end(w, p)
+		return
+	if pvo: pvo.note_normal_end(w)
 	weapons.erase(w);last_imp = p; var was: = w == cur;G.cam.imp = p;seq += 1
 	if w.type == "bomblet": sync_ui()
 	elif was and w.salvo:
@@ -165,6 +181,40 @@ func _on_hit(w: Weapon, p: Vector3) -> void :
 	get_tree().create_timer(6, true, false, true).timeout.connect( func(): if is_instance_valid(w): w.queue_free())
 	if weapons.is_empty(): get_tree().create_timer(9, true, false, true).timeout.connect( func(): if weapons.is_empty(): G.snd.siren(false))
 	sync_ui()
+func _pvo_end(w: Weapon, point: Vector3) -> void:
+	weapons.erase(w)
+	if cur == w:
+		cur = null
+		for q in weapons:
+			if q.state != "wait" and q.state != "dead":
+				cur = q
+				break
+		G.cam.w = cur
+		if cur == null:
+			G.cam.foc = point
+			G.cam.dist = 55.0
+			G.cam.set_mode("orbit")
+		elif G.cam.mode in ["nose", "chase"]:
+			G.cam.cut_to()
+	w.queue_free()
+	if weapons.is_empty():
+		G.snd.siren(false)
+	sync_ui()
+
+func pvo_drop(p: Vector2) -> void:
+	if not pvo or G.ui.page != "map" or G.ui.hidden_:
+		return
+	for button in G.ui.b.values():
+		if button.is_visible_in_tree() and button.get_global_rect().has_point(p):
+			return
+	if G.ui.sc_w.get_global_rect().has_point(p):
+		return
+	var w: Vector3 = G.cam.project_ray_origin(p)
+	if (not G.city.big.inside(w.x, w.z) if G.city.big else absf(w.x) > 756 or absf(w.z) > 756):
+		G.ui.say("За границей карты")
+		return
+	pvo.place(Vector3(w.x, G.city.ghw(w.x, w.z), w.z))
+
 func cam_btn(m: String) -> void :
 	var c: = G.cam as Cam; if cur == null or not is_instance_valid(cur): cur = weapons[0] if weapons.size() > 0 else null
 	if m in ["nose", "chase"] and cur == null: return
@@ -370,6 +420,7 @@ func _tap(p: Vector2) -> void :
 		var w: Vector3 = G.cam.project_ray_origin(p); var q: = Vector3(w.x, 0, w.z)
 		if ( not G.city.big.inside(q.x, q.z) if G.city.big else absf(q.x) > 756 or absf(q.z) > 756): G.ui.say("За границей города");return
 		var h: float = G.city.top_height(q.x, q.z); var g0: float = G.city.ghw(q.x, q.z)
+		if pvo and pvo.map_tap(p, Vector3(q.x, g0, q.z)): return
 		if tool == "w":
 			if way.size() < 6: way.append(q + Vector3(0, h, 0))
 			else: G.ui.say("Не больше 6 точек")
