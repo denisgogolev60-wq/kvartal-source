@@ -1,0 +1,108 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Квартал: Разрушение"
+config/version="1.0.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+run/max_fps=60
+boot_splash/bg_color=Color(0.03, 0.032, 0.035, 1)
+boot_splash/show_image=false
+config/icon="res://icon.png"
+
+[audio]
+
+general/3d_panning_strength=0.7
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[editor_overrides]
+
+text_editor/behavior/indent/type=0
+text_editor/behavior/indent/size=4
+
+[physics]
+
+common/max_physics_steps_per_frame=3
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_s3tc_bptc=true
+textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+limits/global_shader_variables/buffer_size=16384
+environment/defaults/default_clear_color=Color(0.5, 0.55, 0.6, 1)
+
+[shader_globals]
+
+g_time={
+"type": "float",
+"value": 0.0
+}
+g_night={
+"type": "float",
+"value": 0.0
+}
+g_wet={
+"type": "float",
+"value": 0.0
+}
+g_snow={
+"type": "float",
+"value": 0.0
+}
+g_amb={
+"type": "vec3",
+"value": Vector3(0.5, 0.55, 0.6)
+}
+g_sun_dir={
+"type": "vec3",
+"value": Vector3(0.4, 0.7, 0.3)
+}
+g_sun_col={
+"type": "vec3",
+"value": Vector3(1, 0.95, 0.85)
+}
+g_fog={
+"type": "vec4",
+"value": Vector4(0.6, 0.65, 0.7, 0.0006)
+}
+g_wind={
+"type": "vec3",
+"value": Vector3(1.6, 0, 0.6)
+}
+g_blast0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, -100)
+}
+g_blast1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, -100)
+}
+g_flash={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+g_blastp={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

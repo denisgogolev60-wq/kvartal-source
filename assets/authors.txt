@@ -1,0 +1,46 @@
+«Квартал» — вымышленный, полностью эвакуированный город. Любые совпадения с реальными местами случайны. Характеристики аппаратов в игре условные и подобраны ради разных ощущений.
+
+ДВИЖОК
+Godot Engine 4.5.2 — лицензия MIT, © Juan Linietsky, Ariel Manzur и участники Godot Engine. Физика Jolt Physics — MIT, © Jorrit Rouwe. Шрифт Open Sans — встроен в Godot.
+
+ТЕКСТУРЫ И НЕБО
+Poly Haven (polyhaven.com), лицензия CC0:
+asphalt_02, bitumen, brick_wall_006, brown_mud_leaves_01, burned_ground_01, concrete_debris, concrete_pavement, corrugated_iron, decrepit_wallpaper, forrest_ground_01, grass_path_2, gravel_concrete, herringbone_parquet, leafy_grass, red_brick_03, rough_concrete, rusty_metal, snow_02, white_plaster_rough_01, wood_cabinet_worn_long, worn_asphalt, worn_plaster_wall, bark_brown_02, bark_willow, pine_bark.
+Трава и цветы (отсканированные растения): grass_medium_01, grass_medium_02, dandelion_01, weed_plant_02.
+Небо: belfast_sunset_puresky, overcast_soil_puresky, kloofendal_48d_partly_cloudy_puresky, kloofendal_misty_morning_puresky.
+
+ОСНОВНАЯ КАРТА
+Планировка частично: © OpenStreetMap contributors, лицензия ODbL (openstreetmap.org/copyright). Модель города предоставлена владельцем игры.
+Текстуры карты — Poly Haven, CC0: asphalt_02, asphalt_04, bitumen, box_profile_metal_sheet, brick_wall_006, clay_roof_tiles_02, concrete_floor_02, concrete_pavers_02, concrete_wall_006, dirt, farm_soil, forrest_ground_01, grass_ground, gravel_floor_02, grey_roof_tiles_02, herringbone_pavement_03, leafy_grass, park_dirt, playground_sand, precast_concrete_wall, rectangular_paving, sparse_grass, tarred_gravel, white_plaster_02, wood_plank_wall, worn_asphalt.
+Деревья — по сканам Poly Haven, CC0: fir_tree_01, island_tree_01, island_tree_02, island_tree_03, tree_small_02, searsia_burchellii.
+
+ЗВУКИ
+OpenGameArt.org, исходные записи; сведены и обработаны для игры:
+• «explosions-4» — EZduzziteh (CC0)
+• «chunky-explosion» — Joth (CC0)
+• «muffled-distant-explosion» — NenadSimic (CC0)
+• «100-cc0-sfx» — rubberduck (CC0)
+• «100-cc0-sfx-2» — rubberduck (CC0)
+• «glass-break» — Till Behrend (CC0)
+• «sirens-and-alarm-noise» — aquinn (CC0)
+• «alarm-2» — Frenchyboy (CC0)
+• «dog-barking-mono» — HaelDB (OGA-BY 3.0/CC0)
+• «cave-in» — StarNinjas (CC0)
+• «battle-at-sea» — Thimras (CC0)
+• «helicopter-sfx» — WuxiaScrub (CC0)
+• «rocket-engine» — theMinesAreShakin (CC0)
+• «fireplace-sound-loop» — PagDev (CC0)
+• «windy-ambient-noise» — Some Weirdo (CC0)
+• «wind1» — Luke.RUSTLTD (CC0)
+• «racing-car-engine-sound-loops» — domasx2 (CC0)
+• «gunshots» — kurt (CC0)
+• «35-wooden-crackshitsdestructions» — Independent.nu (CC0)
+• «underwater-or-space-engine-rumble» — gmason (CC0)
+• «various-sound-effects-0» — Spring Spring (CC0)
+
+СОЗДАНО ДЛЯ ИГРЫ
+Модели аппаратов, машин, деревьев (выращены и просчитаны в Blender) и двора; планировка города; кадры взрывов и дыма — собственный расчёт газодинамики; физика обрушений.
+
+ОТКУДА ВЗЯТЫ ВНЕШНИЙ ВИД, РАЗМЕРЫ И ПОВЕДЕНИЕ ОРУЖИЯ
+Открытые публикации: CSIS Missile Threat, Janes, Army Recognition, Militarnyi, Defence Blog, Kyiv Post, The Defense Post, Global Military, FAS, Википедия, «Факты», «Российская газета», SecurityLab, vpk.name, Министерство обороны Украины, Радио Свобода. Источники расходятся, поэтому числа приблизительные.
+Собственная оценка (точных открытых данных не нашлось): размеры «Италмаса», V2U, УМПБ и ракет ТОС; скорости на последнем участке; сила взрыва в игре — игровая величина.

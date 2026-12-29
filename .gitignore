@@ -1,0 +1,7 @@
+.godot/
+.autoconverted/
+*.apk
+*.aab
+*.apk.idsig
+export/
+assets/big/city.big
